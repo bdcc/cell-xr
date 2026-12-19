@@ -434,7 +434,7 @@
         <label class="toggle"><input type="checkbox" id="g-grip">Grab · palm grip<small>K</small></label>
         <label class="toggle"><input type="checkbox" id="g-depth">Push / pull for depth</label>
         <label class="toggle"><input type="checkbox" id="g-twist">Twist wrist to rotate</label>
-        <label class="toggle"><input type="checkbox" id="g-orbit" checked>Grab moves · pinch rotates</label>
+        <label class="toggle"><input type="checkbox" id="g-orbit">Fist moves · pinch rotates</label>
         <label class="toggle"><input type="checkbox" id="g-pinchHold">Pinch + hold still · switch to rotate</label>
         <label class="toggle"><input type="checkbox" id="g-twoHand">Two-hand pinch: roll, yaw, scale</label>
         <label class="toggle"><input type="checkbox" id="g-poke">Poke · nudge spin<small>N</small></label>
@@ -444,9 +444,9 @@
         <label class="toggle"><input type="checkbox" id="g-crane">Crane · thumbs up / down<small>Q E</small></label>
         <label class="toggle"><input type="checkbox" id="g-squeeze">Stretch · pinch both sides</label>
         <label class="toggle"><input type="checkbox" id="g-dust">Reset · wipe side to side (open hand)</label>
-        <label class="toggle"><input type="checkbox" id="g-burst">Explode · two fists burst open<small>B</small></label>
+        <label class="toggle"><input type="checkbox" id="g-burst">Explode · hold a V sign<small>B</small></label>
         <label class="toggle"><input type="checkbox" id="g-pointer">Finger gun laser<small>J</small></label>
-        <label class="toggle"><input type="checkbox" id="g-clap" checked>Reset · double clap <small>every set</small></label>
+        <label class="toggle"><input type="checkbox" id="g-clap" checked>Reset · double clap</label>
         <label class="toggle"><input type="checkbox" id="g-menu" checked>Palm menu · hold open hand still <small>every set</small></label>
         <label class="toggle"><input type="checkbox" id="g-picker" checked>Parts picker · wrist tap or palm flip <small>every set</small></label>
       </div>
@@ -527,7 +527,7 @@
         <label for="r-explode">Explode <output id="o-explode">0%</output></label>
         <input type="range" id="r-explode" min="0" max="1" step="0.01" value="0">
       </div>
-      <p class="set-help">Navigate set: both fists, then burst both hands open to explode; open hands, then close both into fists to collapse. B on the keyboard toggles it.</p>
+      <p class="set-help">On a loaded model, hold a V sign (index and middle fingers up) to explode. Relax your hand, then hold the sign again to collapse. B on the keyboard toggles it.</p>
     </div>
   </section>
   <section>
@@ -595,11 +595,12 @@
 <div class="gate" id="challengeGate" hidden>
   <div class="card" role="dialog" aria-labelledby="challengeGateTitle">
     <h2 id="challengeGateTitle">XR Challenge 🤚</h2>
-    <p>Complete 18 hand gestures across 4 sets. Your score is graded and shareable.</p>
+    <p id="challengeGateText">Choose a challenge: Basic has 5 gestures across 2 sets; Advanced has 18 gestures across 4 sets. Your results include passes and retries.</p>
     <p>Built for <a href="?model=models/animal-cell.web.glb">this 3D cell model</a> — an educational project about how cells work.</p>
     <p class="fine">Works best with a webcam. Runs entirely in your browser — no data collected until you choose to share.</p>
     <div class="row" style="gap:8px;display:flex;flex-wrap:wrap">
-      <button class="btn primary" id="btnChallenge">Start Challenge</button>
+      <button class="btn primary" id="btnChallengeBasic">Basic challenge</button>
+      <button class="btn primary" id="btnChallengeAdvanced">Advanced challenge</button>
       <button class="btn" id="btnChallengeModel">See the cell model →</button>
     </div>
   </div>
@@ -611,6 +612,7 @@
     <div id="crBadge" style="font-size:48px;text-align:center;margin-bottom:4px"></div>
     <h2 id="crTitle" style="text-align:center;margin-top:0"></h2>
     <p id="crStats" class="fine" style="text-align:center"></p>
+    <pre id="crDetails" style="white-space:pre-wrap;font:12px var(--mono);background:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;max-height:220px;overflow:auto"></pre>
     <textarea id="crShare" rows="8" readonly style="width:100%;box-sizing:border-box;font:12px var(--mono);background:var(--ink);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;resize:none;margin:8px 0"></textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn primary" id="crCopy">Copy result</button>
@@ -646,26 +648,26 @@ const settings = {
   poke: false, grab: true, grip: true, thumb: false, flick: false, trackball: false,
   depth: true, twist: true, twoHand: true,
   crane: false, squeeze: false, clap: true, dust: false, burst: false,
-  pointer: false, menu: true, picker: true, orbit: true, pinchHold: false, aimMode: 'finger', aimGain: 2.2, craneSpeed: 2.5, craneMode: 'camera',
+  pointer: false, menu: true, picker: true, orbit: false, pinchHold: false, aimMode: 'finger', aimGain: 2.2, craneSpeed: 2.5, craneMode: 'camera',
   depthMode: 'window', selStyle: 'glow', videoMode: 'full', reach: 1, reachTouched: false, lock: 'free', sens: 1.2, friction: 1.1, depthGain: 5, camera: true, skeleton: true,
 };
 
-// Gesture sets: only one is live at a time so poses don't collide. Double clap (reset) works in every set.
+// Gesture sets keep pose-specific controls separate; the V-sign explode gesture is available in every set.
 const SET_GESTURES = ['grab', 'grip', 'depth', 'twist', 'twoHand', 'poke', 'flick', 'trackball', 'thumb',
   'crane', 'squeeze', 'dust', 'burst', 'pointer'];
 const SETS = {
-  grab: { name: 'Grab', on: ['grab', 'grip', 'depth', 'twist', 'twoHand'],
-    help: 'Pinch or close your hand on an object to hold it. Make a fist over an object to grab and move it; push/pull for depth. Pinch and drag to rotate it (pinch on empty space turns the selected object). An open hand only hovers.',
-    legend: [['FIST', 'move · push/pull'], ['M PINCH + DRAG', 'rotate'], ['2 FISTS', 'roll · scale']] },
-  spin: { name: 'Spin', on: ['poke', 'flick', 'trackball', 'thumb'],
-    help: 'Set objects spinning without picking them up. Thumbs-up brakes; hold it to set the object upright.',
-    legend: [['N POKE', 'nudge'], ['O SWIPE', 'flick'], ['P FIST', 'drag to spin'], ['L THUMB', 'brake · hold to reset']] },
+  grab: { name: 'Grab', on: ['grab', 'grip', 'depth', 'twist', 'twoHand', 'burst'],
+    help: 'Pinch an object to pick it up and move it; push/pull for depth, and twist your wrist to rotate. Hold two V signs shoulder-width apart to reset the view. On a loaded model, one V sign explodes it; relax and hold again to collapse it.',
+    legend: [['M PINCH', 'grab · move'], ['K GRAB', 'palm grip'], ['PUSH / PULL', 'depth'], ['TWIST', 'rotate'], ['2-HAND PINCH', 'roll · scale'], ['V SIGN · HOLD', 'explode · collapse']] },
+  spin: { name: 'Spin', on: ['poke', 'flick', 'trackball', 'thumb', 'burst'],
+    help: 'Set objects spinning without picking them up. Thumbs-up brakes; hold it to set the object upright. Hold two V signs shoulder-width apart to reset the view. On a loaded model, one V sign explodes it; relax and hold again to collapse it.',
+    legend: [['N POKE', 'nudge'], ['O SWIPE', 'flick'], ['P FIST', 'drag to spin'], ['L THUMB', 'brake · hold to reset'], ['V SIGN · HOLD', 'explode · collapse']] },
   navigate: { name: 'Navigate', on: ['grab', 'twoHand', 'crane', 'squeeze', 'dust', 'burst', 'clap'],
-    help: 'Thumbs up cranes the camera up, thumbs down cranes it down, for as long as you hold it (Q and E on the keyboard do the same). Pinch with both hands on an object and pull apart to grow it, together to shrink it; release and re-pinch to keep going. Pinch both hands and hold still to set it back to 1×. On a loaded model, make two fists and burst both hands open to explode it; close both open hands into fists to bring it back together. Wipe an open hand side to side a few times to reset.',
-    legend: [['THUMB UP / DOWN', 'crane'], ['PINCH BOTH HANDS', 'stretch · shrink · repeat'], ['PINCH + HOLD', 'back to 1×'], ['FISTS → OPEN', 'explode'], ['OPEN → FISTS', 'collapse'], ['WIPE × 3', 'reset']] },
-  pointer: { name: 'Pointer', on: ['pointer', 'grab', 'depth', 'twist'],
-    help: 'Finger gun aims a laser; drop your thumb to fire. Fire at an object to lock it, at a spot to send it there, at it again to summon it. Pinch in empty space to grab the locked object from afar.',
-    legend: [['J FINGER GUN', 'aim'], ['THUMB DOWN', 'fire · lock · send'], ['FIRE AGAIN', 'summon'], ['PINCH', 'remote grab']] },
+    help: 'Thumbs up cranes the camera up, thumbs down cranes it down, for as long as you hold it (Q and E on the keyboard do the same). Pinch with both hands on an object and pull apart to grow it, together to shrink it; release and re-pinch to keep going. Pinch both hands and hold still to set it back to 1×. Hold two V signs shoulder-width apart to reset the view. On a loaded model, one V sign explodes it; relax and hold again to collapse it. Wipe an open hand side to side a few times to reset.',
+    legend: [['THUMB UP / DOWN', 'crane'], ['PINCH BOTH HANDS', 'stretch · shrink · repeat'], ['PINCH + HOLD', 'back to 1×'], ['2 V SIGNS · HOLD', 'reset view'], ['V SIGN · HOLD', 'explode · collapse'], ['WIPE × 3', 'reset']] },
+  pointer: { name: 'Pointer', on: ['pointer', 'grab', 'depth', 'twist', 'burst'],
+    help: 'Finger gun aims a laser; drop your thumb to fire. Fire at an object to lock it, at a spot to send it there, at it again to summon it. Pinch in empty space to grab the locked object from afar. Hold two V signs shoulder-width apart to reset the view. On a loaded model, one V sign explodes it; relax and hold again to collapse it.',
+    legend: [['J FINGER GUN', 'aim'], ['THUMB DOWN', 'fire · lock · send'], ['FIRE AGAIN', 'summon'], ['PINCH', 'remote grab'], ['V SIGN · HOLD', 'explode · collapse']] },
 };
 
 const depthSign = () => settings.depthMode === 'mirror' ? 1 : -1;
@@ -975,8 +977,9 @@ function classify(t, dt, fresh) {
   // Only when 3D world landmarks are available; 2D curl thresholds are unreliable.
   // A real pinch keeps the index reaching out (indexOut) while the other fingers curl, so don't call that a grip.
   const fullGrip = !!Wl && !indexOut && !ext.some(Boolean) && t.curl < 1.5;
+  const fullOpen = ext.every(Boolean) && t.pinchRatio > 0.38;
   if (!t.pinching && t.pinchRatio < 0.33 && indexOut && !fullGrip) t.pinching = true;
-  else if (t.pinching && (t.pinchRatio > 0.5 || fullGrip)) t.pinching = false;
+  else if (t.pinching && (t.pinchRatio > 0.5 || fullGrip || fullOpen)) t.pinching = false;
   // Thumbs up / down: a straight thumb (base -> tip nearly as long as its two segments) standing clear of the
   // index knuckle, pointing up or down. Uses 3D landmarks, so it works with the hand side-on to the camera,
   // which is how most people hold a thumbs-up. (y points down in both MediaPipe spaces.)
@@ -1005,9 +1008,10 @@ function classify(t, dt, fresh) {
   else if (thumbUp && folded) raw = 'thumb';
   else if (thumbDown && folded) raw = 'thumbdown';
   else if (gunPose) raw = t.cocked ? 'gun' : 'poke';
+  else if (ext[0] && ext[1] && !ext[2] && !ext[3]) raw = 'victory';
   else if (curled.every(Boolean) && t.curl < 1.05 && thumbGap < 0.4) raw = 'fist';
   else if (!ext.some(Boolean) && t.curl < 1.5 && thumbGap >= 0.4) raw = 'grab';
-  else if (ext.every(Boolean)) raw = 'open';
+  else if (fullOpen) raw = 'open';
   else raw = 'idle';
   setGesture(t, raw);
 
@@ -1038,6 +1042,7 @@ function loseTrack(t) {
   t.present = t.visible = false; t.pinching = false; t.gesture = 'none';
   t.cand = 'none'; t.candN = 0; t.curl = 2;
   t.prevPalm = t.prevTip = null; t.thumbHold = 0; t.thumbDone = false;
+  t.burstPose = null;
   t.palmN = null; t.ghostQ = null; t.orient = null; t.xrRay = null; t.draw = null;
   t.cocked = false; t.fireEvt = false; t.aiming = false; t.aimPt = null; t.rayDir = null; t.ray = null; t.hit = null; t.prevG = '';
   for (const P of Object.values(pairs)) if (tracks[P.a] === t || tracks[P.b] === t) endPair(P);
@@ -1068,12 +1073,6 @@ function startGrab(t, o, mode) {
 }
 function updateGrab(t, dt) {
   const g = t.grab, o = g.obj;
-  // Webcam: if grab started as pinch but hand has since settled into a full grip, upgrade to grip mode
-  // so wrist-roll twist becomes available.
-  if (g.mode === 'pinch' && t.source === 'webcam' && t.gesture === 'grab') {
-    g.mode = 'grip';
-    baseline(t);
-  }
   if (o.userData.two) updateTwo(o);
   else if (pinchRotStep(t, g, o, dt)) { /* pinch-hold rotate owns the object this frame */ }
   else {
@@ -1082,16 +1081,15 @@ function updateGrab(t, dt) {
     if (settings.depth) z = clamp(g.z0 + depthSign() * (t.scale / g.scale0 - 1) * settings.depthGain, camPos().z + Z_MIN - 8, camPos().z + Z_MAX - 8);
     z = o.position.z + (z - o.position.z) * 0.5;
     o.position.lerp(worldAt(holdPt(t), z).add(g.offset), 0.55);
-    // Wrist twist only during grip (palm-grab), not pinch. Webcam: roll axis only; VR: full 3D.
-    const gripTurns = settings.twist && !settings.orbit;   // grab-moves / pinch-rotates: a grip never turns the object
-    const hq = gripTurns && g.hq0 && g.mode === 'grip' ? handOrient(t) : null;
+    // Wrist rotation only during grip (palm-grab), not pinch.
+    const wristTurns = settings.twist && !settings.orbit;
+    const hq = wristTurns && g.hq0 && (g.mode === 'grip' || g.mode === 'pinch') ? handOrient(t) : null;
     if (hq) {
       const delta = hq.clone().multiply(g.hq0.clone().invert());
       let rv = quatToRotVec(delta).multiplyScalar(settings.sens);
-      if (t.source === 'webcam') rv = AXES.z.clone().multiplyScalar(rv.z); // roll-only on webcam
-      else rv = lockVec(rv);
+      rv = lockVec(rv);
       o.quaternion.slerp(rotVecToQuat(rv).multiply(g.q0), 0.6);
-    } else if (gripTurns && g.mode === 'grip') {
+    } else if (wristTurns && g.mode === 'grip') {
       // Fallback orbital rotation: hand movement while gripping spins the object (webcam with no wrist orient).
       const rv = dragRot(t.vel.x * dt, t.vel.y * dt, 0.008 * settings.sens);
       o.quaternion.multiplyQuaternions(rotVecToQuat(rv), o.quaternion);
@@ -1131,19 +1129,16 @@ function endGrab(t) {
   const g = t.grab, o = g.obj;
   if (t.pinchHist && t.pinchHist.obj === o) { const hp = holdPt(t); t.pinchHist.moved = Math.hypot(hp.x - t.pinchHist.start.x, hp.y - t.pinchHist.start.y); }
   if (o.userData.two) endTwo(o);
-  // Grip flick → spin; pinch never free-spins. Slow grip release snaps to nearest 45°.
-  if (g.mode === 'grip' && !settings.orbit) {
-    if (g.rotVel.length() > 2) {
-      o.userData.angVel.copy(lockVec(g.rotVel)).multiplyScalar(0.6).clampLength(0, 12);
-    } else {
-      // Snap to nearest 45° on each Euler axis when released slowly.
-      const SNAP = Math.PI / 4;
-      const euler = new THREE.Euler().setFromQuaternion(o.quaternion, 'YXZ');
-      euler.x = Math.round(euler.x / SNAP) * SNAP;
-      euler.y = Math.round(euler.y / SNAP) * SNAP;
-      euler.z = Math.round(euler.z / SNAP) * SNAP;
-      o.quaternion.setFromEuler(euler);
-    }
+  // Carry rotational momentum through release; only a slow whole-hand grip snaps to tidy angles.
+  if (!settings.orbit && g.rotVel.length() > 2) {
+    o.userData.angVel.copy(lockVec(g.rotVel)).multiplyScalar(0.6).clampLength(0, 12);
+  } else if (g.mode === 'grip' && !settings.orbit) {
+    const SNAP = Math.PI / 4;
+    const euler = new THREE.Euler().setFromQuaternion(o.quaternion, 'YXZ');
+    euler.x = Math.round(euler.x / SNAP) * SNAP;
+    euler.y = Math.round(euler.y / SNAP) * SNAP;
+    euler.z = Math.round(euler.z / SNAP) * SNAP;
+    o.quaternion.setFromEuler(euler);
   }
   o.userData.grabbedBy = null;
   t.grab = null;
@@ -1166,10 +1161,10 @@ function updateTwo(o) {
   const T = o.userData.two, a = holdPt(T.owner), b = holdPt(T.helper, T.helper.assistMode);
   let dAng = Math.atan2(b.y - a.y, b.x - a.x) - T.ang0;
   dAng = Math.atan2(Math.sin(dAng), Math.cos(dAng));
-  const roll = -dAng; // clockwise on screen = rotation about -Z
+  const roll = dAng;
   const r = Math.log(T.helper.scale / T.owner.scale);
   // The side held by the hand nearer the camera goes deeper (window) or comes forward (mirror).
-  const yaw = -depthSign() * (r - T.r0) * 2.4 * Math.sign(b.x - a.x || 1);
+  const yaw = depthSign() * (r - T.r0) * 2.4 * Math.sign(b.x - a.x || 1);
   const rv = lockVec(new THREE.Vector3(0, yaw, roll)).multiplyScalar(settings.sens);
   o.quaternion.slerp(rotVecToQuat(rv).multiply(T.q0), 0.6);
   const s = clamp(T.s0 * Math.hypot(b.x - a.x, b.y - a.y) / T.dist0, 0.35, 3);
@@ -1197,6 +1192,18 @@ function flash(o) { if (!flashes.some(f => f.obj === o)) flashes.push({ obj: o, 
 const free = o => o && !o.userData.grabbedBy && !o.userData.spinBy;
 
 function interact(dt, labels) {
+  const rotateSwipeStep = tut.on && curSteps()[tut.i]?.title === 'Open palm swipe to rotate';
+  const trackballEnabled = settings.trackball;
+  const flickEnabled = settings.flick || rotateSwipeStep;
+  const pinchOrbit = settings.orbit;
+  const pair = labels.includes('GL') ? pairs.ghost : pairs.real;
+  const pairA = tracks[pair.a], pairB = tracks[pair.b];
+  const stretchPair = settings.squeeze && !pair.mode && !menu.open && !picker.open &&
+    pairA.visible && pairB.visible && pairA.pinching && pairB.pinching;
+  if (stretchPair) for (const t of [pairA, pairB]) {
+    if (t.assist) endTwo(t.assist);
+    if (t.grab) endGrab(t);
+  }
   for (const label of labels) {
     const t = tracks[label];
     if (!t.visible || t.pairMode) { if (t.pairMode && t.spin?.pinch) endSpin(t); continue; }   // a two-hand gesture owns this hand
@@ -1223,9 +1230,9 @@ function interact(dt, labels) {
       else { if (t.assist) endTwo(t.assist); if (t.grab) endGrab(t); }
     } else {
       // With pinch rotating, a fist also grips to move: its index curls into the palm, so it can never read as a pinch.
-      const gripPose = t.gesture === 'grab' || (settings.orbit && t.gesture === 'fist');
+      const gripPose = t.gesture === 'grab' || (pinchOrbit && t.gesture === 'fist');
       const mode = t.pinching && settings.grab ? 'pinch' : gripPose && settings.grip ? 'grip' : null;
-      if (mode === 'pinch' && settings.orbit) {
+      if (mode === 'pinch' && pinchOrbit) {
         // Grab moves, pinch rotates: a fresh pinch turns the object under it, else the selected one.
         if (rising && !t.consumed) {
           const hit = pick(t.pinchPt, 1.15);
@@ -1237,8 +1244,15 @@ function interact(dt, labels) {
             target.userData.spinBy = t; target.userData.homing = false; target.userData.angVel.set(0, 0, 0);
           }
         }
-      } else if (mode && !t.consumed) {
-        let o = pick(holdPt(t, mode), mode === 'grip' ? 1.4 : 1.15);
+      } else if (mode && !t.consumed && !stretchPair) {
+        const p = holdPt(t, mode);
+        const held = settings.twoHand && objects.find(candidate => {
+          const owner = candidate.userData.grabbedBy;
+          if (!owner || owner === t || candidate.userData.two) return false;
+          const c = screenOf(candidate);
+          return Math.hypot(c.x - p.x, c.y - p.y) < Math.max(screenRadius(candidate) * 1.4, 48);
+        });
+        let o = held || pick(p, mode === 'grip' ? 1.4 : 1.15);
         // Remote grab: with something locked by the finger gun, a pinch or grab in empty space takes hold of it.
         if (!o && settings.pointer && free(rayLock)) o = rayLock;
         if (o) {
@@ -1303,7 +1317,7 @@ function interact(dt, labels) {
 
     // FIST (P): virtual trackball — also accepts 'grab' in sets where grab-pick is off
     if (t.spin?.pinch) { /* pinch orbit owns this hand's spin */ }
-    else if (settings.trackball && (t.gesture === 'fist' || (t.gesture === 'grab' && !settings.grab)) && !t.grab) {
+    else if (trackballEnabled && (t.gesture === 'fist' || (t.gesture === 'grab' && !settings.grab)) && !t.grab) {
       if (!t.spin) {
         const o = pick(t.palm, 1.7);
         if (free(o)) {
@@ -1321,10 +1335,10 @@ function interact(dt, labels) {
     } else if (t.spin) endSpin(t);
 
     // OPEN (O): fast palm swipe across an object flicks it spinning, axis perpendicular to the swipe
-    if (settings.flick && t.gesture === 'open' && !t.grab) {
+    if (flickEnabled && t.gesture === 'open' && !t.grab) {
       const speed = Math.hypot(t.vel.x, t.vel.y);
-      if (speed / H > 1.1) {
-        const o = pick(t.palm, 1.8);
+      if (speed / H > (rotateSwipeStep ? 0.4 : 1.1)) {
+        const o = pick(t.palm, 1.8) || (rotateSwipeStep && free(selected) ? selected : null);
         if (free(o)) {
           snapshotOnce(o, 'Flick');
           o.userData.angVel.add(dragRot(t.vel.x * dt, t.vel.y * dt, 0.02 * settings.sens)).clampLength(0, 20);
@@ -1516,7 +1530,9 @@ function crane(dir, dt, ramp = 1) {
   const now = performance.now();
   if (now - craneLastT > 300) snapshot([], 'Crane');   // one undo step per hold
   craneLastT = now;
-  camTarget.y = clamp(camTarget.y + dir * settings.craneSpeed * ramp * dt, -5, 6);
+  const nextY = clamp(camTarget.y + dir * settings.craneSpeed * ramp * dt, -5, 6);
+  if (nextY !== camTarget.y) tutEmit('crane');
+  camTarget.y = nextY;
   craneActiveUntil = performance.now() + 160; craneDir = dir;
 }
 const heldKeys = new Set();   // Q / E work in every set, like Unity's fly camera
@@ -1527,7 +1543,8 @@ addEventListener('blur', () => heldKeys.clear());
 function newPair(a, b) {
   return { a, b, mode: null, cand: null, candN: 0, offN: 0, cooldown: 0,
     y0: 0, cam0: 0, d0: 1, s0: 1, target: null,
-    armed: false, lastD: 9, lastBoth: 0, claps: [], strokes: 0, lastDir: null, strokeT: 0 };
+    armed: false, lastD: 9, lastBoth: 0, claps: [], resetPose: { since: 0, fired: false },
+    strokes: 0, lastDir: null, strokeT: 0 };
 }
 const pairs = { real: newPair('Left', 'Right'), ghost: newPair('GL', 'GR') };
 const MODE_LABEL = { squeeze: 'Stretch · pull apart to grow, together to shrink, hold still for 1×' };
@@ -1566,12 +1583,34 @@ function endPair(P) {
   tracks[P.a].pairMode = tracks[P.b].pairMode = null;
   hideToast(true);
 }
-function triggerReset(P, source) { P.claps = []; P.strokes = 0; P.lastDir = null; tutEmit('reset:' + source); resetView(source); }
+function triggerReset(P, source) {
+  P.claps = []; P.strokes = 0; P.lastDir = null;
+  tutEmit('reset:' + source);
+  resetView(source);
+  if (P === pairs.ghost) pairs.real.cooldown = 0;
+}
 
 function pairStep(P, now) {
   const A = tracks[P.a], B = tracks[P.b];
   const both = A.visible && B.visible;
   const idle = t => !t.grab && !t.assist && !t.spin;
+  const avgS = both ? (A.scale + B.scale) / 2 : 1;
+  const bothVictory = both && A.gesture === 'victory' && B.gesture === 'victory';
+  const resetPose = P.resetPose;
+  const vReset = both && !P.mode && idle(A) && idle(B) &&
+    bothVictory &&
+    Math.hypot(B.palm.x - A.palm.x, B.palm.y - A.palm.y) / avgS > 1.2;
+  if (vReset) {
+    if (!resetPose.since) resetPose.since = now;
+    if (!resetPose.fired && now - resetPose.since >= 700) {
+      resetPose.fired = true;
+      triggerReset(P, 'two V signs');
+      return;
+    }
+  } else {
+    resetPose.since = 0;
+    resetPose.fired = false;
+  }
 
   // Which sustained mode do the hands ask for?
   //  · both hands pinching = stretch (resize the object under / between the pinches)
@@ -1602,13 +1641,11 @@ function pairStep(P, now) {
   }
 
   if (now < P.cooldown) return;
-  if (settings.burst && both && idle(A) && idle(B) && !P.mode) burstStep(P, A, B, now);
-  const avgS = both ? (A.scale + B.scale) / 2 : 1;
-
+  if (settings.burst && !bothVictory && !P.mode && (!challengeActive || settings.set === 'navigate')) burstStep(P, A, B, now);
   // Double clap: palms meet twice within 1.2 s. Side-on, fast-moving hands are the webcam's worst case:
   // overlapping hands make the tracker drop one, and motion blur can drop both. Either loss while the hands
   // were close counts as the clap.
-  if (settings.clap) {
+  if (settings.clap && P === pairs.real) {
     if (both) {
       const dn = Math.hypot(B.palm.x - A.palm.x, B.palm.y - A.palm.y) / avgS;
       if (dn > 1.7) P.armed = true;
@@ -1634,32 +1671,20 @@ function pairStep(P, now) {
     }
   }
 }
-// Burst / crush: both hands change pose (fist -> open, or open -> fist) within half a second of each other,
-// each after holding the first pose for a moment. Poses flicker through 'grab' / 'none' on the way, so each
-// hand remembers when its last fist and last open streaks started and ended rather than its previous pose.
-// A loose fist (thumb at the side) reads as 'grab', so both count as a closed hand here.
-const BURST = { holdMs: 150, gapMs: 700, syncMs: 600 };
-const burstPose = g => g === 'fist' || g === 'grab' ? 'fist' : g === 'open' ? 'open' : null;
-function poseLog(t, now) {
-  let L = t.poseLog;
-  // A hand that dropped out of view starts fresh, so an old fist can't pair with a new open hand.
-  if (!L || now - L.seen > 250) L = t.poseLog = { fist: { start: -1e9, end: -1e9 }, open: { start: -1e9, end: -1e9 }, last: null };
-  L.seen = now;
-  const g = burstPose(t.gesture);
-  if (g) { if (L.last !== g) L[g].start = now; L[g].end = now; L.last = g; }
-  return L;
-}
+// A stationary V sign toggles explode/collapse without overlapping pinch, grab, or swipe gestures.
 function burstStep(P, A, B, now) {
-  const la = poseLog(A, now), lb = poseLog(B, now);
-  const changed = (L, from, to) => L[to].start >= L[from].end - 34 && L[to].start - L[from].end < BURST.gapMs && L[from].end - L[from].start >= BURST.holdMs;
-  for (const [from, to, v, why] of [['fist', 'open', 1, 'fists burst open'], ['open', 'fist', 0, 'hands closed to fists']]) {
-    if (A.grab || B.grab) continue;   // don't burst while either hand is holding something
-    if (burstPose(A.gesture) !== to || burstPose(B.gesture) !== to) continue;
-    if (!changed(la, from, to) || !changed(lb, from, to)) continue;
-    const at = Math.max(la[to].start, lb[to].start);
-    if (Math.abs(la[to].start - lb[to].start) > BURST.syncMs || P.burstAt === at) continue;
-    P.burstAt = at; if (v > 0) tutEmit('burst');
-    if ((v > 0) !== (modelSettings.explodeTarget > 0)) setExplode(v, P === pairs.real ? why : '');
+  for (const t of [A, B]) {
+    const state = t.burstPose || (t.burstPose = { since: 0, fired: false });
+    if (!t.visible || t.gesture !== 'victory' || t.grab || t.assist || t.spin || t.pairMode) {
+      state.since = 0; state.fired = false;
+      continue;
+    }
+    if (!state.since) state.since = now;
+    if (state.fired || now - state.since < 600) continue;
+    state.fired = true;
+    const explode = modelSettings.explodeTarget <= 0;
+    if (explode && objects.some(o => o.userData.complex)) tutEmit('burst');
+    setExplode(explode ? 1 : 0, P === pairs.real ? (explode ? 'V-sign hold' : 'V-sign held again') : '');
   }
 }
 function clap(P, now) {
@@ -2110,6 +2135,7 @@ function updateHighlight(dt) {
     if (u.grabbedBy || u.two) { target = 0.32; color = GRAB; }
     else if (u.spinBy || flashes.some(f => f.obj === o)) target = 0.22;
     else if (hovered.has(o)) target = 0.1;
+    if (u.complex && (modelSettings.explode > 0.02 || modelSettings.explodeTarget > 0.02)) target = 0;
     // No steady tint for the selected object: glow means a hand is interacting with it right now.
     // Box and Off draw no tint at all (Box marks hover / selection / holding with outlines instead).
     if (settings.selStyle !== 'glow' && !tut.on) target = 0;
@@ -2288,6 +2314,7 @@ const POSES = {
   poke: makePose(p => { [9, 13, 17].forEach(m => fold(p, m)); tuck(p); }),
   fist: makePose(p => { [5, 9, 13, 17].forEach(m => fold(p, m)); tuck(p); }),
   grab: makePose(p => { [5, 9, 13, 17].forEach(m => half(p, m)); p[2] = [-.6, .45]; p[3] = [-.74, .68]; p[4] = [-.66, .92]; }),
+  victory: makePose(p => { [13, 17].forEach(m => fold(p, m)); tuck(p); }),
   thumb: makePose(p => { [5, 9, 13, 17].forEach(m => fold(p, m)); p[2] = [-.45, .6]; p[3] = [-.5, 1]; p[4] = [-.52, 1.38]; }),
   flat: OPEN_HAND.map(([x, y]) => [x * 1.05, y * .3]),   // palm down, fingers toward the screen
   side: OPEN_HAND.map(([x, y]) => [x * .25, y]),          // palm vertical, edge-on
@@ -2296,7 +2323,7 @@ const POSES = {
   trigger: makePose(p => { [9, 13, 17].forEach(m => fold(p, m)); p[2] = [-.46, .5]; p[3] = [-.42, .78]; p[4] = [-.34, 1]; }),
 };
 POSES.thumbdown = POSES.thumb.map(([x, y]) => [x, -y]);   // the thumbs-up hand turned upside down
-const POSE_GESTURE = { open: 'open', pinch: 'pinch', poke: 'poke', fist: 'fist', grab: 'grab', thumb: 'thumb', thumbdown: 'thumbdown', flat: 'open', side: 'open',
+const POSE_GESTURE = { open: 'open', pinch: 'pinch', poke: 'poke', fist: 'fist', grab: 'grab', victory: 'victory', thumb: 'thumb', thumbdown: 'thumbdown', flat: 'open', side: 'open',
   gun: 'gun', trigger: 'poke' };
 
 // Keyframes: t (s), at [x, y] in cube radii from the cube's centre (y up), p pose,
@@ -2328,12 +2355,10 @@ const STEPS = [
     R: [{ t: 0, at: [-1.6, -1.2], p: 'open' }, { t: 1.1, at: [0, 0], p: 'open' }, { t: 1.4, at: [0, 0], p: 'grab' },
         { t: 2.5, at: [-1.2, .6], p: 'grab' }, { t: 3, at: [-1.2, .6], p: 'fist' }, { t: 3.7, at: [0, 0], p: 'fist' },
         { t: 4, at: [0, 0], p: 'open' }, { t: 4.8, at: [.9, -1], p: 'open' }] },
-  { key: 'K', title: 'Twist to rotate', dur: 4.8,
-    body: 'Close your whole hand around the object (grip), then turn your wrist — the object turns with it on every axis. Release with a spin to send it flying.',
-    R: [{ t: 0, at: [1, -1], p: 'open' }, { t: 1, at: [0, 0], p: 'open' }, { t: 1.3, at: [0, 0], p: 'grab' },
-        { t: 2.3, at: [0, 0], p: 'grab', tw: [0, 1.2, 0] }, { t: 3.2, at: [0, 0], p: 'grab', tw: [0, 1.2, .9] },
-        { t: 3.8, at: [0, 0], p: 'grab', tw: [.9, 0, 0] }, { t: 4, at: [0, 0], p: 'open', tw: [.9, 0, 0] },
-        { t: 4.8, at: [.8, -1], p: 'open' }] },
+  { key: 'O', title: 'Open palm swipe to rotate', dur: 3.4,
+    body: 'Sweep an open palm quickly across the cube to set it rotating.',
+    R: [{ t: 0, at: [-1.4, .2], p: 'open' }, { t: .8, at: [-1.1, .2], p: 'open' }, { t: 1.15, at: [1.1, -.1], p: 'open' },
+        { t: 3.4, at: [1.4, -.1], p: 'open' }] },
   { key: 'P', title: 'Fist to spin', dur: 4.6,
     body: 'Make a fist over the object and drag, like rolling a trackball. Open your hand and it keeps coasting.',
     R: [{ t: 0, at: [1.4, -1], p: 'open' }, { t: 1, at: [0, 0], p: 'open' }, { t: 1.3, at: [0, 0], p: 'fist' },
@@ -2366,21 +2391,24 @@ const STEPS = [
     R: [{ t: 0, at: [2.4, -1], p: 'open' }, { t: .9, at: [1.1, 0], p: 'open' }, { t: 1.1, at: [1.1, 0], p: 'pinch' },
         { t: 2.2, at: [.7, 0], p: 'pinch' }, { t: 3.5, at: [2, 0], p: 'pinch' }, { t: 3.9, at: [2, 0], p: 'open' },
         { t: 4.8, at: [2.2, -.6], p: 'open' }] },
-  { key: '', title: 'Double clap to reset', dur: 3.8,
-    body: 'Clap twice, quickly. The camera returns to eye level and every object glides home, upright and full size.',
+  { key: '', title: 'Two V signs to reset', dur: 4.2,
+    body: 'Hold a V sign with both hands, shoulder-width apart, for a moment. The camera returns to eye level and every object glides home, upright and full size. One clap-based reset remains available in Navigate.',
     setup: messy,
-    R: sidePair([[0, 1.6, -.5], [.6, 1.4, -.5], [.85, .12, -.5], [1.1, 1, -.5], [1.35, .12, -.5], [1.7, 1.4, -.5], [3.8, 1.6, -.5]], 'side') },
+    R: [{ t: 0, at: [1.5, -.5], p: 'open' }, { t: .6, at: [1.1, -.2], p: 'victory' },
+        { t: 1.5, at: [1.1, -.2], p: 'victory' }, { t: 2.2, at: [1.1, -.2], p: 'victory' },
+        { t: 4.2, at: [1.5, -.5], p: 'open' }] },
   { key: 'O', title: 'Wipe to reset', dur: 3.6,
     body: 'Hold an open hand up, palm to the camera, and wipe side to side a few times, like clearing a whiteboard. Same reset as the double clap.',
     setup: messy,
     R: [{ t: 0, at: [1.8, -.6], p: 'open' }, { t: .7, at: [1.6, .4], p: 'open' }, { t: 1, at: [-.4, .4], p: 'open' },
         { t: 1.3, at: [1.6, .4], p: 'open' }, { t: 1.6, at: [-.4, .4], p: 'open' }, { t: 1.9, at: [1.6, .4], p: 'open' },
         { t: 2.6, at: [1.8, -.6], p: 'open' }, { t: 3.6, at: [1.8, -.6], p: 'open' }] },
-  { key: 'P O', title: 'Burst to explode', dur: 5.2,
-    body: 'On a loaded model: make two fists, then burst both hands open and the model flies apart into its pieces. Close both open hands into fists to pull it back together. B on the keyboard does the same.',
-    R: [{ t: 0, at: [1.8, -1.2], p: 'open' }, { t: .7, at: [.7, -.1], p: 'open' }, { t: .9, at: [.7, -.1], p: 'fist' },
-        { t: 1.7, at: [.7, -.1], p: 'fist' }, { t: 1.95, at: [1.5, .3], p: 'open' }, { t: 3.3, at: [1.5, .3], p: 'open' },
-        { t: 3.55, at: [.8, 0], p: 'fist' }, { t: 4.4, at: [.8, 0], p: 'fist' }, { t: 5.2, at: [1.8, -1.2], p: 'open' }] },
+  { key: '', title: 'Burst to explode', dur: 5.2,
+    body: 'On a loaded model: hold a V sign (index and middle fingers up) for a moment to explode the parts. Relax your hand, then hold the sign again to bring them back together. B on the keyboard also toggles it.',
+    R: [{ t: 0, at: [1, -.8], p: 'open' }, { t: .7, at: [.7, -.35], p: 'open' }, { t: 1, at: [.7, -.35], p: 'victory' },
+        { t: 2, at: [.7, -.35], p: 'victory' }, { t: 2.3, at: [.7, -.35], p: 'open' }, { t: 2.8, at: [.7, -.35], p: 'open' },
+        { t: 3.1, at: [.7, -.35], p: 'victory' }, { t: 4.1, at: [.7, -.35], p: 'victory' }, { t: 4.4, at: [.7, -.35], p: 'open' },
+        { t: 5.2, at: [1, -.8], p: 'open' }] },
   { key: 'J', title: 'Finger gun: lock on', dur: 4.6,
     body: 'Point your index finger with your thumb up to aim the laser. Drop your thumb onto your finger to fire. Firing at an object locks onto it.',
     R: [{ t: 0, at: [2.4, -2.2], p: 'open' }, { t: .7, at: [1.9, -1.6], p: 'gun', aim: [2.2, 1.4] },
@@ -2411,11 +2439,11 @@ const STEPS = [
         { t: 5.3, at: [-.6, -.2], p: 'open', s: .7 }, { t: 6, at: [0, -1.6], p: 'open' }] },
 ];
 // Single-sided two-hand palm steps get a mirrored left hand.
-for (const s of STEPS) if (s.R && !s.L && (s.R[0].palm || s.title === 'Pinch to stretch' || s.title === 'Burst to explode')) s.L = mirrorKfs(s.R);
+for (const s of STEPS) if (s.R && !s.L && (s.R[0].palm || s.title === 'Pinch to stretch' || s.title === 'Two V signs to reset')) s.L = mirrorKfs(s.R);
 // Which gesture set each demo belongs to; the tutorial plays the active set's steps.
-const STEP_SET = { 'Poke': 'spin', 'Pinch to grab': 'grab', 'Push and pull': 'grab', 'Grab': 'grab', 'Twist to rotate': 'grab',
+const STEP_SET = { 'Poke': 'spin', 'Pinch to grab': 'grab', 'Push and pull': 'grab', 'Grab': 'grab', 'Open palm swipe to rotate': 'grab',
   'Fist to spin': 'spin', 'Open hand swipe': 'spin', 'Thumbs up': 'spin', 'Two hands': 'grab', 'Crane': 'navigate',
-  'Pinch to stretch': 'navigate', 'Double clap to reset': 'navigate', 'Wipe to reset': 'navigate', 'Burst to explode': 'navigate',
+  'Pinch to stretch': 'navigate', 'Two V signs to reset': 'navigate', 'Wipe to reset': 'navigate', 'Burst to explode': 'navigate',
   'Finger gun: lock on': 'pointer', 'Send it': 'pointer', 'Summon': 'pointer', 'Remote grab': 'pointer' };
 for (const s of STEPS) s.set = STEP_SET[s.title];
 // What "done" means for each step on the learner's turn. Events come from the actions themselves (tutEmit);
@@ -2427,16 +2455,16 @@ const GOALS = {
   'Pinch to grab':        { hint: 'Pinch the cube and move it somewhere else.', check: (o, b) => b.ev.has('grab:pinch') && movedFrom(o, b, 0.3), done: 'You picked it up and moved it.' },
   'Push and pull':        { hint: 'Pinch the cube, then move your hand toward or away from the screen.', check: (o, b) => b.ev.has('grab:pinch') && Math.abs(o.position.z - b.pos.z) > 1, done: 'You changed its depth.' },
   'Grab':                 { hint: 'Close your whole hand on the cube and move it (or resize it).', check: (o, b) => (b.ev.has('grab:grip') || b.ev.has('grab:pinch')) && (movedFrom(o, b, 0.3) || Math.abs(o.scale.x / b.s - 1) > 0.15), done: 'You grabbed it.' },
-  'Twist to rotate':      { hint: 'Pinch in empty space next to the cube, then drag to turn it.', check: (o, b) => b.ev.has('twist') || turnedFrom(o, b, 25), done: 'You rotated it.' },
+  'Open palm swipe to rotate': { hint: 'Sweep an open palm quickly across the cube to set it rotating.', ev: ['flick'], done: 'You rotated it.' },
   'Fist to spin':         { hint: 'Make a fist over the cube and drag to roll it.', check: (o, b) => b.ev.has('trackball') && turnedFrom(o, b, 45), done: 'Trackball spin done.' },
   'Open hand swipe':      { hint: 'Swipe an open hand quickly across the cube.', ev: ['flick'], done: 'Nice flick.' },
   'Thumbs up':            { hint: 'Give a thumbs up and hold it until the cube settles upright.', ev: ['upright'], done: 'It\'s back upright.' },
   'Two hands':            { hint: 'Pinch the cube with one hand, then pinch it with the other too.', ev: ['two'], done: 'Two-hand hold works.' },
-  'Crane':                { hint: 'Hold a thumbs up or thumbs down to move the camera.', check: (o, b) => Math.abs(camTarget.y - b.camY) > 1, done: 'You craned the camera.' },
+  'Crane':                { hint: 'Hold a thumbs up or thumbs down to move the camera.', ev: ['crane'], done: 'You craned the camera.' },
   'Pinch to stretch':     { hint: 'Pinch both sides of the cube and pull your hands apart (or together).', check: (o, b) => Math.abs(o.scale.x / b.s - 1) > 0.25, done: 'You resized it.' },
-  'Double clap to reset': { hint: 'Clap twice, quickly.', ev: ['reset:double clap'], done: 'Everything reset.' },
+  'Two V signs to reset': { hint: 'Hold a V sign with both hands, shoulder-width apart, for a moment.', ev: ['reset:two V signs', 'reset:double clap'], done: 'Everything reset.' },
   'Wipe to reset':        { hint: 'Open hand, palm to the camera: wipe side to side a few times.', ev: ['reset:wipe'], done: 'Wiped clean and reset.' },
-  'Burst to explode':     { hint: 'Make two fists, then burst both hands open.', ev: ['burst'], done: 'That\'s the explode gesture. On a loaded model the parts fly apart.' },
+  'Burst to explode':     { hint: 'Hold a V sign (index and middle fingers up) for a moment to explode the parts. Relax your hand, then hold the sign again to collapse them.', ev: ['burst'], done: 'That\'s the explode gesture. The model parts fly apart.' },
   'Finger gun: lock on':  { hint: 'Aim the finger gun at the cube and drop your thumb to fire.', ev: ['lock'], done: 'Locked on.' },
   'Send it':              { hint: 'Lock onto the cube, then fire at the floor or a spot in the air.', ev: ['send'], done: 'Sent.' },
   'Summon':               { hint: 'Lock onto the cube, then fire at it again.', ev: ['summon'], done: 'Summoned.' },
@@ -2450,10 +2478,11 @@ function tutEmit(name) { if (tut.on && !tut.playing && tutGoal.base) tutGoal.bas
 const CHALLENGE_KEY = 'da9620c2004bdf6604ee0ae1e5b2f17b';
 const WORKER_URL    = 'https://xr-challenge-log.bdccdev.workers.dev';
 const challengeResults = new Map();  // step title → { outcome, failsBefore }
+const challengeAttempts = [];
 let challengeActive = false;
 let challengeMode = 'full';   // 'full' | 'mini'
 // Mini mode skips pinch/grab-heavy steps (webcam unreliable)
-// Mini keeps: Grab, Twist to rotate, Pinch to stretch, Burst to explode, Double clap to reset
+// Mini keeps: Grab, Open palm swipe to rotate, Pinch to stretch, Burst to explode, Two V signs to reset
 const MINI_SKIP = new Set(['Pinch to grab','Push and pull','Two hands',
   'Poke','Fist to spin','Open hand swipe','Thumbs up',
   'Crane','Wipe to reset',
@@ -2475,10 +2504,11 @@ function tutLogEntry(outcome) {
   tutFailLog.push(entry);
   console.log(`[tut:${outcome}]`, entry.step, '| events:', entry.eventsEmitted.join(', ') || 'none', '| t:', entry.elapsed, '| fails:', entry.failCount, '| detected:', entry.detected.join(' '));
   const btn = $('#tutLogBtn'); if (btn) btn.hidden = false;
-  // challenge recording: first pass only; don't overwrite a pass with a later skip/fail
+  // Keep each challenge attempt for the report; the map keeps the latest result unless already passed.
   if (challengeActive) {
+    challengeAttempts.push(entry);
     const prev = challengeResults.get(entry.step);
-    if (!prev || (prev.outcome !== 'pass' && outcome === 'pass'))
+    if (!prev || prev.outcome !== 'pass' || outcome === 'pass')
       challengeResults.set(entry.step, { outcome, failsBefore: entry.failCount });
   }
 }
@@ -2529,7 +2559,8 @@ const pushPullBody = () => settings.depthMode === 'window'
   ? 'While holding, push your hand toward the screen to send the object deeper, and pull back to bring it to you. (Window mode)'
   : 'While holding, move your hand toward the screen to bring the object toward you, like your reflection. (Mirror mode)';
 
-const tut = { on: false, i: 0, time: 0, playing: true, c: { x: 0, y: 0 }, R0: 100, stash: [] };
+const tut = { on: false, i: 0, time: 0, playing: true, c: { x: 0, y: 0 }, R0: 100, stash: [],
+  burstModel: null, explodeAtStart: null };
 const ease = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
 
 function sampleKfs(kfs, time) {
@@ -2615,6 +2646,7 @@ function drawGhost(t) {
 
 function stashScene() {
   for (const l of ALL) loseTrack(tracks[l]);
+  tut.explodeAtStart = { explode: modelSettings.explode, target: modelSettings.explodeTarget };
   tut.stash = objects.splice(0);
   tut.undo = undoStack.splice(0);
   closeMenu();
@@ -2627,6 +2659,31 @@ function restoreScene() {
   undoStack.splice(0, undoStack.length, ...(tut.undo || []));
   selected = objects[objects.length - 1] || null;
   camTarget.copy(CAM_HOME);
+}
+
+function stashBurstModel() {
+  const model = tut.burstModel;
+  if (!model) return;
+  scene.remove(model);
+  objects.splice(objects.indexOf(model), 1);
+  tut.stash.push(model);
+  modelSettings.explode = tut.explodeAtStart?.explode ?? 0;
+  modelSettings.explodeTarget = tut.explodeAtStart?.target ?? 0;
+  explodeU.value = modelSettings.explode * EXPLODE_K;
+  model.userData.radius = model.userData.baseRadius * (1 + explodeU.value);
+  tut.burstModel = null;
+}
+
+function showBurstModel() {
+  const index = tut.stash.findIndex(o => o.userData.complex);
+  if (index < 0) return;
+  while (objects.length) removeObject(objects[0]);
+  const model = tut.stash.splice(index, 1)[0];
+  modelSettings.explode = modelSettings.explodeTarget = 0;
+  explodeU.value = 0;
+  model.userData.radius = model.userData.baseRadius;
+  scene.add(model); objects.push(model); select(model);
+  tut.burstModel = model;
 }
 
 function tutGo(i) {
@@ -2642,13 +2699,15 @@ function tutGo(i) {
   loseTrack(tracks.GL); loseTrack(tracks.GR);
   for (const P of Object.values(pairs)) { endPair(P); P.claps = []; P.strokes = 0; P.cooldown = 0; }
   rayLock = null; shotFx = [];
+  stashBurstModel();
   resetScene();
   rig.position.copy(CAM_HOME); camTarget.copy(CAM_HOME);
   rig.updateMatrixWorld(true);
+  const step = curSteps()[tut.i];
+  if (step.title === 'Burst to explode') showBurstModel();
   const cube = objects[0];
   cube.userData.angVel.set(0, 0, 0);
   tut.c = screenOf(cube); tut.R0 = screenRadius(cube);
-  const step = curSteps()[tut.i];
   step.setup?.(cube);
   cube.userData.home.set(0, 0, 0);
   $('#tutCount').textContent = `${SETS[settings.set].name} · ${tut.i + 1} / ${curSteps().length}`;
@@ -2762,6 +2821,7 @@ document.querySelectorAll('[data-tset]').forEach(b => b.addEventListener('click'
 function tutExit() {
   if (!tut.on) return;
   tut.on = false;
+  stashBurstModel();
   updateTutTargets(0);
   loseTrack(tracks.GL); loseTrack(tracks.GR);
   $('#tutor').hidden = true;
@@ -3072,10 +3132,12 @@ function select(o) { selected = o; if (o) flash(o); }
 function updateSelection() {
   const boxes = settings.selStyle === 'box' && !tut.on;
   const o = objects.includes(selected) ? selected : null;
-  selBox.visible = !!o && boxes;
+  const exploded = model => model?.userData.complex &&
+    (modelSettings.explode > 0.02 || modelSettings.explodeTarget > 0.02);
+  selBox.visible = !!o && boxes && !exploded(o);
   if (selBox.visible) { selBox.setFromObject(o); selBox.material.color.set(o.userData.grabbedBy || o.userData.two ? 0xffb04a : 0x6ef0c6); }
   const h = [...hoveredNow].find(x => x !== o && objects.includes(x));
-  hoverBox.visible = !!h && boxes;
+  hoverBox.visible = !!h && boxes && !exploded(h);
   if (hoverBox.visible) { hoverBox.setFromObject(h); hoverBox.material.color.set(h.userData.grabbedBy || h.userData.two ? 0xffb04a : 0x6ef0c6); }
 }
 function cycleSelection(step) {
@@ -3337,13 +3399,17 @@ function updatePalmReveal(dt, now) {
 
 /* ---------- controls ---------- */
 const btnCam = $('#btnCam');
+const activeSetHelp = id => id === 'grab' && settings.orbit
+  ? 'Make a fist over an object to pick it up and move it; push/pull for depth. Pinch and drag to rotate the object under your hand, or the selected object. An open hand only hovers.'
+  : SETS[id].help;
 for (const k of ['poke', 'grab', 'grip', 'thumb', 'flick', 'trackball', 'depth', 'twist', 'twoHand',
   'crane', 'squeeze', 'clap', 'dust', 'burst', 'pointer', 'menu', 'picker', 'orbit', 'pinchHold']) {
   const el = $('#g-' + k);
   el.addEventListener('change', () => {
     settings[k] = el.checked;
     if (k === 'twist') LABELS.forEach(l => tracks[l].grab && baseline(tracks[l]));
-    if (k === 'clap') renderLegend();
+    if (k === 'clap' || k === 'orbit') renderLegend();
+    if (k === 'orbit') $('#setHelp').textContent = activeSetHelp(settings.set);
   });
 }
 function setLock(lock) {
@@ -3403,7 +3469,7 @@ function applySet(id, announce = true) {
   for (const k of SET_GESTURES) { settings[k] = S.on.includes(k); $('#g-' + k).checked = settings[k]; }
   document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === id)));
   document.querySelectorAll('.panel [data-for]').forEach(sec => { sec.hidden = !sec.dataset.for.split(' ').includes(id); });
-  $('#setHelp').textContent = S.help;
+  $('#setHelp').textContent = activeSetHelp(id);
   $('#chipSet').textContent = `Set · ${S.name}`;
   renderLegend();
   range.group.visible = range.on && id === 'pointer' && !tut.on;
@@ -3413,7 +3479,12 @@ function applySet(id, announce = true) {
 }
 function renderLegend() {
   const S = SETS[settings.set];
-  $('#legend').replaceChildren(...[...S.legend, ...(settings.clap ? [['CLAP CLAP', 'reset']] : []), ['1 – 4', 'switch set']].map(([k, v]) => {
+  const gestures = settings.set === 'grab' && settings.orbit
+    ? [['FIST', 'move · push/pull'], ['M PINCH + DRAG', 'rotate'], ['2 FISTS', 'roll · scale']]
+    : S.legend;
+  const common = [...(S.name === 'Navigate' ? [] : [['2 V SIGNS · HOLD', 'reset view']]),
+    ...(settings.clap ? [['CLAP CLAP', 'reset']] : [])];
+  $('#legend').replaceChildren(...[...gestures, ...common, ['1 – 4', 'switch set']].map(([k, v]) => {
     const d = document.createElement('div'), b = document.createElement('b');
     b.textContent = k; d.append(b, v); return d;
   }));
@@ -3535,12 +3606,7 @@ $('#tutMore').addEventListener('click', () => {
 $('#tutDoneAgain').addEventListener('click', () => { tutGo(tut.i); setTurn(false); });
 $('#tutRetryAgain').addEventListener('click', () => { tutGo(tut.i); setTurn(false); });
 $('#tutRetrySkip').addEventListener('click', () => {
-  // In challenge mode, record the skipped step before advancing
-  if (challengeActive) {
-    const step = curSteps()[tut.i];
-    if (!challengeResults.has(step.title))
-      challengeResults.set(step.title, { outcome: 'skip', failsBefore: tutGoal.fails });
-  }
+  if (challengeActive) tutLogEntry('skip');
   $('#tutDoneNext').click();
 });
 $('#tutDoneNext').addEventListener('click', () => {
@@ -3615,7 +3681,7 @@ $('#btnGo').addEventListener('click', () => {
 });
 // What the start screen says about a loaded model: the credit stored in the file, plus a note for models we know.
 const MODEL_NOTES = {
-  'Animal cell': 'An illustrated animal cell, cut open to show the nucleus, rough and smooth endoplasmic reticulum, Golgi apparatus, mitochondria, ribosomes, centrioles and more. It was made as a cutaway illustration, so some parts are open shells. Grab and turn it, use Cut away to see inside, and explode it (B, or two fists bursting open in the Navigate set) to pull the parts apart.',
+  'Animal cell': 'An illustrated animal cell, cut open to show the nucleus, rough and smooth endoplasmic reticulum, Golgi apparatus, mitochondria, ribosomes, centrioles and more. It was made as a cutaway illustration, so some parts are open shells. Grab and turn it, use Cut away to see inside, and explode it (B, or a V-sign hold in any regular gesture set) to pull the parts apart.',
 };
 function describeModel(gltf, name) {
   const x = gltf.asset?.extras || {}, el = $('#gateModelText');
@@ -3638,6 +3704,7 @@ const CHALLENGE_STEPS_FULL = ['grab', 'spin', 'navigate', 'pointer']
 const CHALLENGE_STEPS_MINI = ['grab', 'navigate']
   .flatMap(s => STEPS.filter(st => st.set === s && !MINI_SKIP.has(st.title)).map(st => st.title));
 const challengeSteps = () => challengeMode === 'mini' ? CHALLENGE_STEPS_MINI : CHALLENGE_STEPS_FULL;
+const challengeModeName = () => challengeMode === 'mini' ? 'Basic' : 'Advanced';
 
 function stepEmoji(title) {
   const r = challengeResults.get(title);
@@ -3648,9 +3715,19 @@ function stepEmoji(title) {
   return '🔴';
 }
 
+function challengeStepReport(title) {
+  const attempts = challengeAttempts.filter(a => a.step === title);
+  const failures = attempts.filter(a => a.outcome === 'fail').length;
+  const result = challengeResults.get(title);
+  if (!result) return `— ${title}: not completed`;
+  if (result.outcome === 'pass') return `✓ ${title}: passed${failures ? ` after ${failures} ${failures === 1 ? 'retry' : 'retries'}` : ' first try'}`;
+  if (result.outcome === 'skip') return `↷ ${title}: skipped${failures ? ` after ${failures} ${failures === 1 ? 'failed try' : 'failed tries'}` : ''}`;
+  return `✗ ${title}: not passed (${Math.max(1, failures)} ${failures === 1 ? 'failed try' : 'failed tries'})`;
+}
+
 function challengeBadge(completed, firstTry) {
   if (challengeMode === 'mini') {
-    // 5 steps: Grab, Twist, Resize, Explode, Reset
+    // 5 steps: Grab, Rotate, Resize, Explode, Reset
     if (completed >= 5 && firstTry >= 4) return { emoji: '🥇', title: 'XR Ninja' };
     if (completed >= 4)                  return { emoji: '🥈', title: 'XR Adept' };
     if (completed >= 3)                  return { emoji: '🥉', title: 'XR Apprentice' };
@@ -3665,17 +3742,20 @@ function challengeBadge(completed, firstTry) {
 }
 
 function buildShareText() {
+  const steps = challengeSteps();
   const emojis = challengeSteps().map(stepEmoji).join('');
-  const completed = [...challengeResults.values()].filter(r => r.outcome === 'pass').length;
-  const firstTry  = [...challengeResults.values()].filter(r => r.outcome === 'pass' && r.failsBefore === 0).length;
+  const completed = steps.filter(title => challengeResults.get(title)?.outcome === 'pass').length;
+  const firstTry = steps.filter(title => challengeResults.get(title)?.outcome === 'pass' && challengeResults.get(title).failsBefore === 0).length;
   const badge = challengeBadge(completed, firstTry);
+  const total = steps.length;
   const base = location.origin + location.pathname.replace(/[^/]*$/, '');
   const challengeUrl = base + 'cell-xr.html?challenge';
   const modelUrl     = base + 'cell-xr.html?model=models/animal-cell.web.glb';
   return [
-    `XR Challenge 🤚`,
+    `XR ${challengeModeName()} Challenge 🤚`,
     emojis,
-    `${badge.emoji} ${badge.title} — ${completed}/18 · ${firstTry} first try`,
+    `${badge.emoji} ${badge.title} — ${completed}/${total} passed · ${firstTry} first try`,
+    ...steps.map(challengeStepReport),
     `Learning cell biology with hand tracking 🔬`,
     `Try it → ${challengeUrl}`,
     `See the 3D cell model → ${modelUrl}`,
@@ -3698,19 +3778,32 @@ function submitChallenge(payload) {
   .catch(() => { $('#crSubmitStatus').textContent = 'Could not save (offline?)'; });
 }
 
-function challengeStart() {
-  challengeActive = true;
-  challengeResults.clear();
-  $('#challengeGate').hidden = true;
-  $('#gate').hidden = true;
-  // Lock set buttons during challenge (all 4 sets run in order automatically)
-  document.querySelectorAll('[data-set],[data-tset]').forEach(b => b.setAttribute('disabled', ''));
-  if (!stream) startCamera();
-  // applySet before tutStart — tutStart calls tutGo(0) which captures tutGoal.base;
-  // calling applySet after would re-call tutGo(0) and corrupt that base.
-  const startSet = 'grab';   // mini starts at grab too (Grab + Twist to rotate)
-  applySet(startSet, false);
-  tutStart();
+async function challengeStart() {
+  const startButton = challengeMode === 'mini' ? $('#btnChallengeBasic') : $('#btnChallengeAdvanced');
+  startButton.disabled = true;
+  try {
+    if (!stream) startCamera();
+    if (initialModelLoad) await initialModelLoad;
+    if (!objects.some(o => o.userData.complex))
+      await loadModelUrl('models/animal-cell.web.glb');
+    if (!objects.some(o => o.userData.complex)) return;
+
+    challengeActive = true;
+    challengeResults.clear();
+    challengeAttempts.length = 0;
+    tutFailLog.length = 0;
+    $('#challengeGate').hidden = true;
+    $('#gate').hidden = true;
+    // Lock set buttons during challenge (all 4 sets run in order automatically)
+    document.querySelectorAll('[data-set],[data-tset]').forEach(b => b.setAttribute('disabled', ''));
+    // applySet before tutStart — tutStart calls tutGo(0) which captures tutGoal.base;
+    // calling applySet after would re-call tutGo(0) and corrupt that base.
+    const startSet = 'grab';   // Basic starts at Grab (including the open-palm rotation step)
+    applySet(startSet, false);
+    tutStart();
+  } finally {
+    startButton.disabled = false;
+  }
 }
 
 function challengeComplete() {
@@ -3718,24 +3811,38 @@ function challengeComplete() {
   // Re-enable set buttons
   document.querySelectorAll('[data-set],[data-tset]').forEach(b => b.removeAttribute('disabled'));
   tutExit();
-  const completed = [...challengeResults.values()].filter(r => r.outcome === 'pass').length;
-  const firstTry  = [...challengeResults.values()].filter(r => r.outcome === 'pass' && r.failsBefore === 0).length;
+  const steps = challengeSteps();
+  const completed = steps.filter(title => challengeResults.get(title)?.outcome === 'pass').length;
+  const firstTry = steps.filter(title => challengeResults.get(title)?.outcome === 'pass' && challengeResults.get(title).failsBefore === 0).length;
   const badge = challengeBadge(completed, firstTry);
   $('#crBadge').textContent = badge.emoji;
   $('#crTitle').textContent = badge.title;
-  const total = challengeSteps().length;
-  $('#crStats').textContent = `${completed}/${total} gestures · ${firstTry} first try`;
+  const total = steps.length;
+  $('#crStats').textContent = `${challengeModeName()} · ${completed}/${total} passed · ${firstTry} first try`;
+  $('#crDetails').textContent = steps.map(challengeStepReport).join('\n');
   const text = buildShareText();
   $('#crShare').value = text;
   if (navigator.share) $('#crNative').hidden = false;
   $('#challengeResult').hidden = false;
-  submitChallenge({ badge: badge.title, completed, firstTry, log: tutFailLog,
+  submitChallenge({ badge: badge.title, completed, firstTry, results: steps.map(title => ({
+                      step: title, ...challengeResults.get(title),
+                      attempts: challengeAttempts.filter(a => a.step === title),
+                    })), log: challengeAttempts,
                     platform: navigator.xr ? 'web-xr' : 'web-mediapipe',
                     mode: challengeMode });
-  try { localStorage.setItem('xr-challenge-last', JSON.stringify({ ts: Date.now(), badge: badge.title, text })); } catch {}
+  try {
+    localStorage.setItem('xr-challenge-last', JSON.stringify({
+      ts: Date.now(), mode: challengeMode, badge: badge.title, text,
+      results: steps.map(title => ({
+        step: title, ...challengeResults.get(title),
+        attempts: challengeAttempts.filter(a => a.step === title),
+      })),
+    }));
+  } catch {}
 }
 
-$('#btnChallenge').addEventListener('click', challengeStart);
+$('#btnChallengeBasic').addEventListener('click', () => { challengeMode = 'mini'; challengeStart(); });
+$('#btnChallengeAdvanced').addEventListener('click', () => { challengeMode = 'full'; challengeStart(); });
 $('#btnChallengeModel').addEventListener('click', () => { location.href = '?model=models/animal-cell.web.glb'; });
 $('#crCopy').addEventListener('click', () => {
   navigator.clipboard.writeText($('#crShare').value).then(() => {
@@ -3754,15 +3861,17 @@ resetScene();
 applySet('grab', false);
 // ?model=models/cell.glb loads a model on start when the page is served from your Web/ folder
 const modelParam = new URLSearchParams(location.search).get('model');
-if (modelParam) { $('#gateModel').hidden = false; loadModelUrl(modelParam); }
+let initialModelLoad = null;
+if (modelParam) { $('#gateModel').hidden = false; initialModelLoad = loadModelUrl(modelParam); }
 // ?challenge or ?challenge=mini activates the challenge game mode
 const challengeParam = new URLSearchParams(location.search).get('challenge');
 if (challengeParam !== null) {
-  if (challengeParam === 'mini') {
+  if (challengeParam === 'mini' || challengeParam === 'basic') {
     challengeMode = 'mini';
-    $('#challengeGateTitle').textContent = 'XR Challenge — Mini 🤚';
-    document.querySelector('#challengeGate p').textContent =
-      'Complete 11 gestures across 3 sets (no pinch or palm grab). Works well with a webcam.';
+    $('#challengeGateTitle').textContent = 'XR Challenge — Basic 🤚';
+  } else if (challengeParam === 'full' || challengeParam === 'advanced') {
+    challengeMode = 'full';
+    $('#challengeGateTitle').textContent = 'XR Challenge — Advanced 🤚';
   }
   $('#gate').hidden = true;
   $('#challengeGate').hidden = false;
