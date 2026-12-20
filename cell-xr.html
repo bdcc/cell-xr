@@ -144,7 +144,7 @@
   }
   .gate .card {
     width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line);
-    border-radius: 12px; padding: 26px; display: grid; gap: 14px;
+    border-radius: 12px; padding: 26px; display: grid; gap: 14px; position: relative;
   }
   .gate h2 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
   .gate p { margin: 0; color: var(--muted); }
@@ -153,6 +153,14 @@
   .gate .primary:hover { background: #8ff5d4; }
   .gate .fine { font: 11.5px var(--mono); color: var(--muted); }
   .gate .card { max-height: calc(100dvh - 32px); overflow-y: auto; width: min(480px, 100%); }
+  .gate .gate-close { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; padding: 0; font-size: 18px; }
+  .gate .result-card { padding-top: 50px; }
+  .diagnostic-options { display: grid; gap: 7px; }
+  .diagnostic-option { display: grid; grid-template-columns: 18px 1fr; gap: 8px; padding: 9px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  .diagnostic-option input { margin: 3px 0 0; accent-color: var(--hand); }
+  .diagnostic-option.selected { border-color: var(--hand); background: color-mix(in srgb, var(--hand) 12%, transparent); }
+  .challenge-consent { display: flex; align-items: flex-start; gap: 9px; border: 1px solid var(--line); border-radius: 6px; padding: 10px; cursor: pointer; }
+  .challenge-consent input { margin: 3px 0 0; accent-color: var(--hand); }
   .gate-about { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
   .gate-about h3 { margin: 0; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .gate-about p { color: var(--text); font-size: 14px; }
@@ -586,8 +594,11 @@
         <button data-gtut="no" aria-pressed="true">No, go straight in</button>
       </div>
     </div>
-    <button class="btn primary" id="btnGo">Start</button>
-    <p class="fine">Works with or without a camera. Everything runs locally in your browser: hand tracking happens on your device, video is never recorded, uploaded or stored, and nothing about you or your session is saved. The page only downloads its code libraries, the hand-tracking model and the 3D model.</p>
+    <div class="row">
+      <button class="btn primary" id="btnGo">Start</button>
+      <button class="btn" id="btnOpenChallenge">Take the gesture challenge</button>
+    </div>
+    <p class="fine">Works with or without a camera. Hand tracking and camera video stay on your device. Challenge stats stay local unless you opt in to share them. Error diagnostics are separately opt-in. Camera video is never uploaded.</p>
   </div>
 </div>
 
@@ -597,18 +608,24 @@
     <h2 id="challengeGateTitle">XR Challenge 🤚</h2>
     <p id="challengeGateText">Choose a challenge: Basic has 5 gestures across 2 sets; Advanced has 18 gestures across 4 sets. Your results include passes and retries.</p>
     <p>Built for <a href="?model=models/animal-cell.web.glb">this 3D cell model</a> — an educational project about how cells work.</p>
-    <p class="fine">Works best with a webcam. Runs entirely in your browser — no data collected until you choose to share.</p>
+    <p class="fine">Challenge results stay on this device unless you opt in below. Shared stats include only tested gestures, the score, and a broad device category. The request still carries standard connection metadata, such as IP address and browser User-Agent; camera video is never sent.</p>
+    <label class="challenge-consent">
+      <input type="checkbox" id="shareChallengeStats">
+      <span><b>Share limited challenge stats</b><br><span class="fine">Help improve CellXR by sharing this result. Leave unchecked to keep it local.</span></span>
+    </label>
     <div class="row" style="gap:8px;display:flex;flex-wrap:wrap">
       <button class="btn primary" id="btnChallengeBasic">Basic challenge</button>
       <button class="btn primary" id="btnChallengeAdvanced">Advanced challenge</button>
       <button class="btn" id="btnChallengeModel">See the cell model →</button>
+      <button class="btn" id="btnChallengeBack">Back to start</button>
     </div>
   </div>
 </div>
 
 <!-- Challenge result screen -->
 <div class="gate" id="challengeResult" hidden>
-  <div class="card" role="dialog" aria-labelledby="crTitle">
+  <div class="card result-card" role="dialog" aria-labelledby="crTitle">
+    <button class="btn gate-close" id="crClose" aria-label="Close challenge results" title="Close results (Esc)">×</button>
     <div id="crBadge" style="font-size:48px;text-align:center;margin-bottom:4px"></div>
     <h2 id="crTitle" style="text-align:center;margin-top:0"></h2>
     <p id="crStats" class="fine" style="text-align:center"></p>
@@ -620,6 +637,34 @@
       <button class="btn" id="crModel">See the cell →</button>
     </div>
     <p class="fine" id="crSubmitStatus" style="margin-top:8px;min-height:1em"></p>
+  </div>
+</div>
+
+<div class="gate" id="diagnosticGate" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="diagnosticTitle">
+    <h2 id="diagnosticTitle">Help improve CellXR?</h2>
+    <p id="diagnosticMessage">CellXR encountered an error. Could you share selected details to help improve the program? Review the preview below. Nothing is sent until you choose “Send selected details.” Cloudflare still receives standard connection metadata such as IP address and browser User-Agent.</p>
+    <div class="diagnostic-options">
+      <label class="diagnostic-option"><input type="checkbox" data-diagnostic-section="error">
+        <span><b>Error details</b><br><span class="fine">Error message, where it happened, and stack trace. URLs are stripped of query strings.</span></span>
+      </label>
+      <label class="diagnostic-option"><input type="checkbox" data-diagnostic-section="environment">
+        <span><b>Browser and device</b><br><span class="fine">Browser family and major version, operating system family, device category, and active input backend.</span></span>
+      </label>
+      <label class="diagnostic-option"><input type="checkbox" data-diagnostic-section="challenge">
+        <span><b>Challenge context</b><br><span class="fine">Challenge mode, tested gestures, outcomes, and retry counts.</span></span>
+      </label>
+    </div>
+    <div class="row">
+      <button class="btn" id="diagnosticSelectAll">Select all sections</button>
+      <button class="btn" id="diagnosticSelectNone">Clear selection</button>
+    </div>
+    <pre id="diagnosticPreview" style="white-space:pre-wrap;overflow:auto;max-height:220px;font:11px var(--mono);background:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px"></pre>
+    <p class="fine" id="diagnosticStatus" role="status" aria-live="polite"></p>
+    <div class="row">
+      <button class="btn" id="diagnosticDismiss">Not now</button>
+      <button class="btn primary" id="diagnosticSend" disabled>Send selected details</button>
+    </div>
   </div>
 </div>
 
@@ -1768,7 +1813,7 @@ const xrProvider = {
     try {
       const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
       await renderer.xr.setSession(session);
-    } catch (err) { showToast(`Couldn't start VR: ${err?.message || err}`, 3000); }
+    } catch (err) { showToast(`Couldn't start VR: ${err?.message || err}`, 3000); captureAppError(err, 'WebXR start'); }
   },
   update(now, dt) {
     const seen = new Set(), head = camPos().clone(), m = new THREE.Matrix4(), q = new THREE.Quaternion();
@@ -2201,6 +2246,7 @@ async function startCamera() {
     setStatus(blocked ? 'Camera access was blocked. Allow the camera for this page in your browser settings, then press Start camera.'
       : missing ? 'No camera found. Connect a webcam and press Start camera.'
       : `Could not start hand tracking (${err?.message || err}). Check your connection and try again.`, true);
+    if (!blocked && !missing) captureAppError(err, 'Camera and hand-tracking setup');
     btnCam.textContent = 'Start camera';
   } finally { btnCam.disabled = false; }
 }
@@ -2481,6 +2527,203 @@ const challengeResults = new Map();  // step title → { outcome, failsBefore }
 const challengeAttempts = [];
 let challengeActive = false;
 let challengeMode = 'full';   // 'full' | 'mini'
+let challengeStatsConsent = false;
+function clientEnvironment() {
+  const ua = navigator.userAgent || '';
+  const hints = navigator.userAgentData;
+  const brands = hints?.brands || [];
+  const brand = brands.find(item => /Microsoft Edge|Google Chrome|Opera/i.test(item.brand))
+    || brands.find(item => /Chromium/i.test(item.brand) && !/Not A/i.test(item.brand));
+  const uaBrowser = ua.match(/(?:EdgA?|EdgiOS|OPR|SamsungBrowser|FxiOS|Firefox|CriOS|Chrome)\/([\d.]+)/)
+    || ua.match(/Version\/([\d.]+).*Safari/);
+  const browser = brand
+    ? brand.brand.replace('Microsoft Edge', 'Edge').replace('Google Chrome', 'Chrome')
+    : /(?:EdgA?|EdgiOS)\//.test(ua) ? 'Edge'
+    : /OPR\//.test(ua) ? 'Opera'
+    : /SamsungBrowser\//.test(ua) ? 'Samsung Internet'
+    : /FxiOS\//.test(ua) ? 'Firefox'
+    : /Firefox\//.test(ua) ? 'Firefox'
+    : /CriOS\//.test(ua) ? 'Chrome'
+    : /Chrome\//.test(ua) ? 'Chrome'
+    : /Safari\//.test(ua) ? 'Safari'
+    : 'unknown';
+  const platform = hints?.platform || '';
+  const osFamily = /Windows/i.test(platform) || /Windows/i.test(ua) ? 'Windows'
+    : /Android/i.test(platform) || /Android/i.test(ua) ? 'Android'
+    : /iOS/i.test(platform) || /iPhone|iPad|iPod/i.test(ua) ? 'iOS'
+    : /macOS/i.test(platform) || /Mac OS X|Macintosh/i.test(ua) ? 'macOS'
+    : /Chrome OS/i.test(platform) || /CrOS/i.test(ua) ? 'ChromeOS'
+    : /Linux/i.test(platform) || /Linux/i.test(ua) ? 'Linux'
+    : 'unknown';
+  const tablet = /iPad|Tablet|PlayBook|Silk/i.test(ua)
+    || (/Android/i.test(ua) && !/Mobile/i.test(ua))
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const deviceClass = hints?.mobile === true ? 'mobile' : tablet ? 'tablet'
+    : /Mobi|iPhone|iPod|Android/i.test(ua) ? 'mobile'
+    : (ua || hints?.mobile === false) ? 'desktop' : 'unknown';
+  const browserVersion = brand?.version || uaBrowser?.[1] || '';
+  return {
+    browser,
+    browser_major: Number(browserVersion.match(/^\d+/)?.[0]) || null,
+    os_family: osFamily,
+    device_class: deviceClass,
+  };
+}
+function activeInputBackends() {
+  return [...new Set([...LABELS.map(label => tracks[label]), tracks.Sim]
+    .filter(track => track.visible)
+    .map(track => track.source === 'xr' ? 'webxr'
+      : track.source === 'webcam' ? 'mediapipe'
+      : track.source === 'mouse' ? 'mouse_keyboard' : null)
+    .filter(Boolean))];
+}
+function summarizeInputBackends(backends) {
+  return backends.length === 1 ? backends[0] : backends.length ? 'mixed' : 'unknown';
+}
+const diagnosticErrors = [];
+let diagnosticDismissedUntil = 0, lastDiagnosticSignature = '', lastDiagnosticAt = 0, diagnosticReturnFocus = null;
+function sanitizeDiagnosticText(value, limit = 2400) {
+  return String(value ?? '')
+    .replace(/https?:\/\/[^\s"'<>]+/g, raw => {
+      try {
+        const url = new URL(raw);
+        url.search = ''; url.hash = '';
+        return url.toString();
+      } catch { return raw.replace(/[?#].*$/, ''); }
+    })
+    .replace(/file:\/\/\/[^\s"'<>]*/g, 'file:///[local path]')
+    .slice(0, limit);
+}
+function captureAppError(error, context) {
+  const entry = {
+    name: sanitizeDiagnosticText(error?.name || 'Error', 80),
+    message: sanitizeDiagnosticText(error?.message || error || 'Unknown error', 1000),
+    context: sanitizeDiagnosticText(context, 120),
+    stack: sanitizeDiagnosticText(error?.stack || '', 2400),
+  };
+  const signature = `${entry.name}|${entry.message}|${entry.context}`;
+  const now = Date.now();
+  if (signature === lastDiagnosticSignature && now - lastDiagnosticAt < 1500) return;
+  lastDiagnosticSignature = signature; lastDiagnosticAt = now;
+  diagnosticErrors.push(entry);
+  if (diagnosticErrors.length > 5) diagnosticErrors.shift();
+  if ($('#diagnosticGate').hidden && now < diagnosticDismissedUntil) return;
+  if ($('#diagnosticGate').hidden) {
+    diagnosticReturnFocus = document.activeElement;
+    document.querySelectorAll('[data-diagnostic-section]').forEach(input => { input.checked = false; });
+    $('[data-diagnostic-section="challenge"]').closest('.diagnostic-option').hidden =
+      !challengeActive && challengeAttempts.length === 0;
+    $('#diagnosticStatus').textContent = '';
+    $('#diagnosticGate').hidden = false;
+    $('#diagnosticSelectAll').focus();
+  }
+  updateDiagnosticPreview();
+}
+function diagnosticChallengeContext() {
+  const steps = challengeSteps();
+  const gestures = steps.map(gesture => ({
+    gesture,
+    outcome: challengeResults.get(gesture)?.outcome || 'not_completed',
+    retries: challengeAttempts.filter(attempt => attempt.step === gesture && attempt.outcome === 'fail').length,
+  }));
+  const completed = gestures.filter(item => item.outcome === 'pass').length;
+  const firstTry = gestures.filter(item => item.outcome === 'pass' &&
+    challengeResults.get(item.gesture)?.failsBefore === 0).length;
+  return {
+    mode: challengeMode,
+    score: { badge: challengeBadge(completed, firstTry).title, completed, total: steps.length, first_try: firstTry },
+    tested_gestures: gestures,
+  };
+}
+function buildDiagnosticPayload(selected) {
+  const payload = { type: 'error_diagnostics', schema_version: 1 };
+  if (selected.has('error')) payload.errors = [...diagnosticErrors];
+  if (selected.has('environment')) {
+    const client = clientEnvironment();
+    const inputBackends = [...new Set([
+      ...challengeAttempts.flatMap(attempt => attempt.input_backends || []),
+      ...activeInputBackends(),
+    ])].sort();
+    payload.environment = {
+      app_platform: 'web',
+      platform: client.device_class,
+      browser: client.browser,
+      browser_major: client.browser_major,
+      os_family: client.os_family,
+      input_backend: summarizeInputBackends(inputBackends),
+      input_backends: inputBackends,
+    };
+  }
+  if (selected.has('challenge')) payload.challenge = diagnosticChallengeContext();
+  return payload;
+}
+function selectedDiagnosticSections() {
+  return new Set([...document.querySelectorAll('[data-diagnostic-section]:checked')]
+    .filter(input => !input.closest('.diagnostic-option').hidden)
+    .map(input => input.dataset.diagnosticSection));
+}
+function availableDiagnosticSections() {
+  return [...document.querySelectorAll('[data-diagnostic-section]')]
+    .filter(input => !input.closest('.diagnostic-option').hidden);
+}
+function updateDiagnosticPreview() {
+  const selected = selectedDiagnosticSections();
+  document.querySelectorAll('[data-diagnostic-section]').forEach(input =>
+    input.closest('.diagnostic-option').classList.toggle('selected', input.checked));
+  $('#diagnosticPreview').textContent = selected.size
+    ? JSON.stringify(buildDiagnosticPayload(selected), null, 2)
+    : 'No sections selected. Nothing will be sent.';
+  $('#diagnosticSend').disabled = selected.size === 0;
+  $('#diagnosticSelectAll').setAttribute('aria-pressed',
+    String(availableDiagnosticSections().every(input => input.checked)));
+}
+function dismissDiagnostics() {
+  $('#diagnosticGate').hidden = true;
+  diagnosticDismissedUntil = Date.now() + 60_000;
+  if (diagnosticReturnFocus?.isConnected) diagnosticReturnFocus.focus();
+}
+async function sendDiagnostics() {
+  const selected = selectedDiagnosticSections();
+  const payload = buildDiagnosticPayload(selected);
+  const selectors = [
+    ...document.querySelectorAll('[data-diagnostic-section]'),
+    $('#diagnosticSelectAll'), $('#diagnosticSelectNone'),
+  ];
+  selectors.forEach(control => { control.disabled = true; });
+  $('#diagnosticSend').disabled = true;
+  $('#diagnosticStatus').textContent = 'Sending selected diagnostics…';
+  try {
+    if (WORKER_URL.includes('YOUR_SUBDOMAIN')) throw new Error('The diagnostic service is not configured.');
+    const response = await fetch(WORKER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Challenge-Key': CHALLENGE_KEY },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    $('#diagnosticStatus').textContent = 'Thank you. The selected diagnostics were sent.';
+    $('#diagnosticSend').textContent = 'Sent';
+  } catch (error) {
+    $('#diagnosticStatus').textContent = `Could not send diagnostics (${sanitizeDiagnosticText(error?.message || error, 180)}). Nothing else was shared; you can try again later.`;
+    selectors.forEach(control => { control.disabled = false; });
+    $('#diagnosticSend').disabled = selectedDiagnosticSections().size === 0;
+  }
+}
+document.querySelectorAll('[data-diagnostic-section]').forEach(input =>
+  input.addEventListener('change', updateDiagnosticPreview));
+$('#diagnosticSelectAll').addEventListener('click', () => {
+  availableDiagnosticSections().forEach(input => { input.checked = true; });
+  updateDiagnosticPreview();
+});
+$('#diagnosticSelectNone').addEventListener('click', () => {
+  document.querySelectorAll('[data-diagnostic-section]').forEach(input => { input.checked = false; });
+  updateDiagnosticPreview();
+});
+$('#diagnosticDismiss').addEventListener('click', dismissDiagnostics);
+$('#diagnosticSend').addEventListener('click', sendDiagnostics);
+window.addEventListener('error', event => {
+  if (event.error || event.message) captureAppError(event.error || event.message, 'runtime');
+});
+window.addEventListener('unhandledrejection', event => captureAppError(event.reason, 'unhandled promise'));
 // Mini mode skips pinch/grab-heavy steps (webcam unreliable)
 // Mini keeps: Grab, Open palm swipe to rotate, Pinch to stretch, Burst to explode, Two V signs to reset
 const MINI_SKIP = new Set(['Pinch to grab','Push and pull','Two hands',
@@ -2497,10 +2740,12 @@ function tutLogEntry(outcome) {
     failCount: tutGoal.fails,
     elapsed: tutGoal.t.toFixed(1) + 's',
     eventsEmitted: tutGoal.base ? [...tutGoal.base.ev] : [],
+    input_backends: activeInputBackends(),
     hint: g?.hint || '',
     detected: LABELS.map(l => tracks[l]).filter(t => t.visible)
                .map(t => `${t.label}:${t.gesture}${t.pinching?'+pinch':''}${t.grab?' held':''}`),
   };
+  entry.input_backend = summarizeInputBackends(entry.input_backends);
   tutFailLog.push(entry);
   console.log(`[tut:${outcome}]`, entry.step, '| events:', entry.eventsEmitted.join(', ') || 'none', '| t:', entry.elapsed, '| fails:', entry.failCount, '| detected:', entry.detected.join(' '));
   const btn = $('#tutLogBtn'); if (btn) btn.hidden = false;
@@ -3090,6 +3335,7 @@ async function loadModelBuffer(buf, name) {
   } catch (err) {
     hideToast(true);
     showToast(`Couldn't load that model: ${err?.message || err}`, 3500);
+    captureAppError(err, 'Model parsing');
   }
 }
 function loadModelFile(file) {
@@ -3109,6 +3355,7 @@ async function loadModelUrl(url) {
     const why = /404/.test(err.message) ? `There's no file at ${url}. Check the name in your models folder` : `Couldn't download ${url} (${err.message}). Open the page through python3 -m http.server`;
     showToast(why, 5000);
     $('#gateModelText').textContent = `Couldn't load ${url} (${err.message}). You can still start, then load a model from the panel.`;
+    captureAppError(err, 'Model download');
   }
 }
 function updateCut() {
@@ -3578,7 +3825,7 @@ $('#btnFull').addEventListener('click', async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
-  } catch { showToast('Full screen isn\'t available here', 1500); }
+  } catch (err) { showToast('Full screen isn\'t available here', 1500); captureAppError(err, 'Fullscreen'); }
 });
 document.addEventListener('fullscreenchange', () => {
   const on = !!document.fullscreenElement;
@@ -3620,9 +3867,29 @@ $('#tutDoneNext').addEventListener('click', () => {
 $('#tutExit').addEventListener('click', tutExit);
 $('#tutLogBtn').addEventListener('click', tutDownloadLog);
 
+function closeChallengeGate() {
+  $('#challengeGate').hidden = true;
+  $('#gate').hidden = false;
+  $('#shareChallengeStats').checked = false;
+  challengeStatsConsent = false;
+  $('#btnOpenChallenge').focus();
+}
+
+$('#btnOpenChallenge').addEventListener('click', () => {
+  $('#shareChallengeStats').checked = false;
+  challengeStatsConsent = false;
+  $('#gate').hidden = true;
+  $('#challengeGate').hidden = false;
+  $('#btnChallengeBasic').focus();
+});
+$('#btnChallengeBack').addEventListener('click', closeChallengeGate);
+
 addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#diagnosticGate').hidden) { dismissDiagnostics(); return; }
   if (e.target.closest('input')) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if (e.key === 'Escape' && !$('#challengeResult').hidden) { closeChallengeResult(); return; }
+  if (e.key === 'Escape' && !$('#challengeGate').hidden) { closeChallengeGate(); return; }
   if (e.key === 'Tab' && !tut.on) {
     e.preventDefault();
     const g = objects.find(o => o.userData.complex), pts = g?.userData.parts || [];
@@ -3772,7 +4039,7 @@ function submitChallenge(payload) {
   fetch(WORKER_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Challenge-Key': CHALLENGE_KEY },
-    body: JSON.stringify({ ...payload, ua: navigator.userAgent, ts: new Date().toISOString() }),
+    body: JSON.stringify(payload),
   })
   .then(r => { $('#crSubmitStatus').textContent = r.ok ? '✓ Result saved' : 'Could not save (offline?)'; })
   .catch(() => { $('#crSubmitStatus').textContent = 'Could not save (offline?)'; });
@@ -3780,6 +4047,9 @@ function submitChallenge(payload) {
 
 async function challengeStart() {
   const startButton = challengeMode === 'mini' ? $('#btnChallengeBasic') : $('#btnChallengeAdvanced');
+  const consentCheckbox = $('#shareChallengeStats');
+  challengeStatsConsent = consentCheckbox.checked;
+  consentCheckbox.disabled = true;
   startButton.disabled = true;
   try {
     if (!stream) startCamera();
@@ -3803,6 +4073,7 @@ async function challengeStart() {
     tutStart();
   } finally {
     startButton.disabled = false;
+    consentCheckbox.disabled = false;
   }
 }
 
@@ -3824,26 +4095,43 @@ function challengeComplete() {
   $('#crShare').value = text;
   if (navigator.share) $('#crNative').hidden = false;
   $('#challengeResult').hidden = false;
-  submitChallenge({ badge: badge.title, completed, firstTry, results: steps.map(title => ({
-                      step: title, ...challengeResults.get(title),
-                      attempts: challengeAttempts.filter(a => a.step === title),
-                    })), log: challengeAttempts,
-                    platform: navigator.xr ? 'web-xr' : 'web-mediapipe',
-                    mode: challengeMode });
+  const testedGestures = steps.map(gesture => ({
+    step: gesture,
+    outcome: challengeResults.get(gesture)?.outcome || 'not_completed',
+    failsBefore: challengeAttempts.filter(attempt => attempt.step === gesture && attempt.outcome === 'fail').length,
+  }));
+  const score = { badge: badge.title, completed, total, firstTry, text };
+  const platform = clientEnvironment().device_class;
+  const challengePayload = {
+    type: 'challenge_result',
+    schema_version: 3,
+    platform,
+    mode: challengeMode,
+    results: testedGestures,
+    badge: badge.title,
+    completed,
+    total,
+    firstTry,
+    score,
+  };
+  if (challengeStatsConsent) submitChallenge(challengePayload);
+  else $('#crSubmitStatus').textContent = 'Kept on this device; not shared.';
   try {
     localStorage.setItem('xr-challenge-last', JSON.stringify({
-      ts: Date.now(), mode: challengeMode, badge: badge.title, text,
-      results: steps.map(title => ({
-        step: title, ...challengeResults.get(title),
-        attempts: challengeAttempts.filter(a => a.step === title),
-      })),
+      ts: Date.now(), mode: challengeMode, platform, tested_gestures: testedGestures, score,
     }));
   } catch {}
+}
+
+function closeChallengeResult() {
+  $('#challengeResult').hidden = true;
+  $('#btnTutorial').focus();
 }
 
 $('#btnChallengeBasic').addEventListener('click', () => { challengeMode = 'mini'; challengeStart(); });
 $('#btnChallengeAdvanced').addEventListener('click', () => { challengeMode = 'full'; challengeStart(); });
 $('#btnChallengeModel').addEventListener('click', () => { location.href = '?model=models/animal-cell.web.glb'; });
+$('#crClose').addEventListener('click', closeChallengeResult);
 $('#crCopy').addEventListener('click', () => {
   navigator.clipboard.writeText($('#crShare').value).then(() => {
     const b = $('#crCopy'); b.textContent = 'Copied!'; setTimeout(() => { b.textContent = 'Copy result'; }, 2000);
